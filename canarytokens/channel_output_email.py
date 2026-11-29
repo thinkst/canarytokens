@@ -21,6 +21,7 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.utils import formataddr, parseaddr
+from mailkube import Mailkube, MailkubeError
 from pydantic import EmailStr, HttpUrl, SecretStr
 from python_http_client.exceptions import HTTPError
 from sendgrid.helpers.mail import Content, From, Mail, MailSettings, SandBoxMode, To
@@ -272,6 +273,43 @@ def smtp_send(
     return email_response, message_id
 
 
+def mailkube_send(
+    *,
+    email_address: EmailStr,
+    email_content_html: str,
+    email_content_text: str,
+    email_subject: str,
+    from_email: EmailStr,
+    from_display: str,
+    api_key: SecretStr,
+    user_agent_suffix: str,
+) -> tuple[EmailResponseStatuses, str]:
+    email_response = EmailResponseStatuses.ERROR
+    message_id = ""
+    try:
+        with Mailkube(
+            api_key=api_key.get_secret_value().strip(),
+            user_agent_suffix=user_agent_suffix,
+        ) as client:
+            email = client.emails.send(
+                from_=format_from_header(from_display, from_email),
+                to=email_address,
+                subject=email_subject,
+                html=email_content_html,
+                text=email_content_text,
+            )
+    except (MailkubeError, UnicodeEncodeError) as e:
+        # MailkubeError covers HTTP, transport and malformed-body failures; httpx raises
+        # UnicodeEncodeError for a non-ASCII API key or User-Agent suffix before any request.
+        log.error(
+            f"A mailkube error occurred sending a mail to {email_address}: {e.__class__} - {e}"
+        )
+    else:
+        email_response = EmailResponseStatuses.SENT
+        message_id = email.id
+    return email_response, message_id
+
+
 def send_email(
     *,
     switchboard_settings: SwitchboardSettings,
@@ -303,6 +341,17 @@ def send_email(
             email_subject=email_subject,
             from_display=from_display,
             sandbox_mode=False,
+        )
+    elif switchboard_settings.MAILKUBE_API_KEY:
+        email_response_status, message_id = mailkube_send(
+            email_address=email_recipient,
+            email_subject=email_subject,
+            email_content_html=email_content_html,
+            email_content_text=email_content_text,
+            from_email=from_email,
+            from_display=from_display,
+            api_key=switchboard_settings.MAILKUBE_API_KEY,
+            user_agent_suffix=switchboard_settings.MAILKUBE_USER_AGENT_SUFFIX,
         )
     elif switchboard_settings.SMTP_SERVER:
         email_response_status, message_id = smtp_send(

@@ -1,23 +1,28 @@
 import datetime
+import json
 from pathlib import Path
 from email.parser import Parser
 from email.utils import parseaddr
 import uuid
+import httpx
+import mailkube
 import pytest
 import requests
+from mailkube import Mailkube
 from pydantic import HttpUrl, SecretStr
 from python_http_client.exceptions import HTTPError
 from unittest.mock import Mock
 from unittest import mock
 from twisted.logger import capturedLogs
 
-from canarytokens import queries
+from canarytokens import __version__, queries
 from canarytokens.canarydrop import Canarydrop
 from canarytokens.channel import InputChannel
 from canarytokens.channel_output_email import (
     EmailOutputChannel,
     format_from_header,
     mailgun_send,
+    mailkube_send,
     sendgrid_send,
     smtp_send,
     EmailResponseStatuses,
@@ -337,6 +342,160 @@ def test_mailgun_send(
     )
 
 
+@pytest.fixture
+def patch_mailkube(monkeypatch):
+    # The SDK falls back to these, so a developer's shell must not leak into the tests.
+    monkeypatch.delenv("MAILKUBE_API_KEY", raising=False)
+    monkeypatch.delenv("MAILKUBE_BASE_URL", raising=False)
+
+    def patch(handler):
+        def client(**kwargs):
+            return Mailkube(
+                **kwargs,
+                http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+            )
+
+        return mock.patch(
+            "canarytokens.channel_output_email.Mailkube", side_effect=client
+        )
+
+    return patch
+
+
+def _mailkube_send(
+    api_key: str = "test-mailkube-api-key",
+    user_agent_suffix: str = "canarytokens/0.3.0",
+):
+    return mailkube_send(
+        email_address="tokens-testing@thinkst.com",
+        email_content_html="<p>test email content</p>",
+        email_content_text="test email content",
+        email_subject="Test email",
+        from_email="sender@example.com",
+        from_display="canarytokens.example",
+        api_key=SecretStr(api_key),
+        user_agent_suffix=user_agent_suffix,
+    )
+
+
+@pytest.mark.parametrize(
+    "status_code,response_body,expected_result_type,expected_message_id",
+    [
+        pytest.param(
+            200,
+            {"id": "email-id", "message_id": "<email-id@example.com>"},
+            EmailResponseStatuses.SENT,
+            "email-id",
+            id="successful send",
+        ),
+        pytest.param(
+            422,
+            {"statusCode": 422, "name": "validation_error", "message": "Invalid `to`"},
+            EmailResponseStatuses.ERROR,
+            "",
+            id="rejected recipient",
+        ),
+        pytest.param(
+            403,
+            {"statusCode": 403, "name": "invalid_api_key", "message": "Invalid key"},
+            EmailResponseStatuses.ERROR,
+            "",
+            id="invalid api key",
+        ),
+        pytest.param(
+            500,
+            {"statusCode": 500, "name": "application_error", "message": "Error"},
+            EmailResponseStatuses.ERROR,
+            "",
+            id="server error",
+        ),
+        pytest.param(
+            200,
+            {},
+            EmailResponseStatuses.ERROR,
+            "",
+            id="response without id",
+        ),
+    ],
+)
+def test_mailkube_send(
+    patch_mailkube,
+    status_code: int,
+    response_body: dict,
+    expected_result_type: EmailResponseStatuses,
+    expected_message_id: str,
+):
+    requests_sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests_sent.append(request)
+        return httpx.Response(status_code, json=response_body)
+
+    with patch_mailkube(handler):
+        result, message_id = _mailkube_send(api_key=" test-mailkube-api-key\n")
+
+    assert result is expected_result_type
+    assert message_id == expected_message_id
+    [request] = requests_sent
+    assert request.method == "POST"
+    assert str(request.url) == "https://api.mailkube.com/mta/v1/emails"
+    assert request.headers["Authorization"] == "Bearer test-mailkube-api-key"
+    assert request.headers["User-Agent"] == (
+        f"mailkube-python/{mailkube.__version__} canarytokens/0.3.0"
+    )
+    assert json.loads(request.content) == {
+        "from": '"canarytokens.example" <sender@example.com>',
+        "to": "tokens-testing@thinkst.com",
+        "subject": "Test email",
+        "html": "<p>test email content</p>",
+        "text": "test email content",
+    }
+
+
+@pytest.mark.parametrize(
+    "user_agent_suffix,expected",
+    [
+        ("my-fork/1.0", f"mailkube-python/{mailkube.__version__} my-fork/1.0"),
+        ("", f"mailkube-python/{mailkube.__version__}"),
+    ],
+)
+def test_mailkube_send_user_agent(
+    patch_mailkube, user_agent_suffix: str, expected: str
+):
+    user_agents = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        user_agents.append(request.headers["User-Agent"])
+        return httpx.Response(200, json={"id": "email-id"})
+
+    with patch_mailkube(handler):
+        _mailkube_send(user_agent_suffix=user_agent_suffix)
+
+    assert user_agents == [expected]
+
+
+def test_mailkube_send_transport_error(patch_mailkube):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused", request=request)
+
+    with patch_mailkube(handler):
+        result, message_id = _mailkube_send()
+
+    assert result is EmailResponseStatuses.ERROR
+    assert message_id == ""
+
+
+def test_mailkube_send_non_ascii_api_key(patch_mailkube):
+    handler = Mock()
+
+    with patch_mailkube(handler):
+        result, message_id = _mailkube_send(api_key="test-mailkube-api-kéy")
+
+    assert result is EmailResponseStatuses.ERROR
+    assert message_id == ""
+    handler.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "from_display,expected",
     [
@@ -395,6 +554,7 @@ def _do_send_alert(
     if (
         not switchboard_settings.SENDGRID_API_KEY
         and not switchboard_settings.MAILGUN_API_KEY
+        and not switchboard_settings.MAILKUBE_API_KEY
     ):
         pytest.skip("No email provider API key found; skipping...")
     email_channel = EmailOutputChannel(
@@ -506,6 +666,85 @@ def test_mailgun_http_error_does_not_mark_email_sent(
         "tokens-testing@thinkst.com",
     )
 
+    mail_key, details = queries.pop_mail_off_sent_queue()
+    assert mail_key is None
+    assert details is None
+    assert (
+        len(queries.get_all_mails_in_send_status(token=canarydrop.canarytoken.value()))
+        == 1
+    )
+
+
+def _mailkube_settings(settings: SwitchboardSettings) -> SwitchboardSettings:
+    return settings.copy(
+        update={
+            "MAILGUN_API_KEY": None,
+            "SENDGRID_API_KEY": None,
+            "MAILKUBE_API_KEY": SecretStr("test-mailkube-api-key"),
+        }
+    )
+
+
+def test_mailkube_send_marks_email_sent(
+    patch_mailkube,
+    frontend_settings: FrontendSettings,
+    settings: SwitchboardSettings,
+    setup_db,
+):
+    requests_sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests_sent.append(request)
+        return httpx.Response(200, json={"id": "email-id"})
+
+    with patch_mailkube(handler):
+        canarydrop = _do_send_alert(
+            frontend_settings,
+            _mailkube_settings(settings),
+            "tokens-testing@thinkst.com",
+        )
+
+    mail_key, details = queries.pop_mail_off_sent_queue()
+    assert mail_key == "email-id"
+    assert details.memo == canarydrop.memo
+    assert not queries.get_all_mails_in_send_status(
+        token=canarydrop.canarytoken.value()
+    )
+    [request] = requests_sent
+    assert request.headers["User-Agent"].endswith(f" canarytokens/{__version__}")
+    body = json.loads(request.content)
+    assert body["to"] == "tokens-testing@thinkst.com"
+    assert body["subject"] == settings.ALERT_EMAIL_SUBJECT
+    assert settings.ALERT_EMAIL_FROM_ADDRESS in body["from"]
+    assert "<html" in body["html"]
+    assert "<html" not in body["text"]
+    assert canarydrop.memo in body["text"]
+
+
+def test_mailkube_http_error_does_not_mark_email_sent(
+    patch_mailkube,
+    frontend_settings: FrontendSettings,
+    settings: SwitchboardSettings,
+    setup_db,
+):
+    requests_sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests_sent.append(request)
+        return httpx.Response(
+            500,
+            json={"statusCode": 500, "name": "application_error", "message": "Error"},
+        )
+
+    with patch_mailkube(handler):
+        canarydrop = _do_send_alert(
+            frontend_settings,
+            _mailkube_settings(settings),
+            "tokens-testing@thinkst.com",
+        )
+
+    assert len(requests_sent) == 1
+    assert queries.get_canarydrop(canarydrop.canarytoken).alert_failure_count == 1
     mail_key, details = queries.pop_mail_off_sent_queue()
     assert mail_key is None
     assert details is None
