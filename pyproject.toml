@@ -24,6 +24,7 @@ dependencies = [
     "fastapi",
     "httpx",
     "jinja2",
+    "mailkube",
     "markupsafe",
     "minify-html",
     "netifaces",
