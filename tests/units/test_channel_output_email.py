@@ -16,6 +16,7 @@ from canarytokens.canarydrop import Canarydrop
 from canarytokens.channel import InputChannel
 from canarytokens.channel_output_email import (
     EmailOutputChannel,
+    format_from_header,
     mailgun_send,
     sendgrid_send,
     smtp_send,
@@ -334,6 +335,20 @@ def test_mailgun_send(
         mock_post.call_args.args[0]
         == "https://api.mailgun.test/v3/mailgun.test/messages"
     )
+
+
+@pytest.mark.parametrize(
+    "from_display,expected",
+    [
+        ("Canarytoken Mail", "Canarytoken Mail <noreply@example.com>"),
+        (
+            "CanaryAlert <canaryalert@example.org>",
+            "CanaryAlert <canaryalert@example.org>",
+        ),
+    ],
+)
+def test_format_from_header(from_display: str, expected: str):
+    assert format_from_header(from_display, "noreply@example.com") == expected
 
 
 # TODO: Write more comprehensive tests for SMTP. The difficulty here is that we don't have a consistent API to use

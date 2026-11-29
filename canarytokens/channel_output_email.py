@@ -130,6 +130,15 @@ class EmailResponse(object):
         raise NotImplementedError()
 
 
+def format_from_header(from_display: str, from_email: EmailStr) -> str:
+    _, parsed_from_address = parseaddr(from_display)
+    return (
+        from_display
+        if "@" in parsed_from_address
+        else formataddr((from_display, str(from_email)))
+    )
+
+
 def sendgrid_send(
     *,
     api_key: SecretStr,
@@ -242,13 +251,7 @@ def smtp_send(
         fromaddr = from_email
         toaddr = email_address
         smtpmsg = MIMEMultipart("alternative")
-        _, parsed_from_address = parseaddr(from_display)
-        from_header = (
-            from_display
-            if "@" in parsed_from_address
-            else formataddr((from_display, str(from_email)))
-        )
-        smtpmsg["From"] = from_header
+        smtpmsg["From"] = format_from_header(from_display, from_email)
         smtpmsg["To"] = email_address
         smtpmsg["Subject"] = email_subject
         part1 = MIMEText(email_content_text, "plain")
