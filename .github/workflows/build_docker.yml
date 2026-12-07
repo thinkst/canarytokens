@@ -87,7 +87,7 @@ jobs:
           build-args: |
             GITHUB_SHA=${{ github.sha }}
             GOOGLE_MAPS_API_KEY=${{ github.ref == 'refs/heads/master' && secrets.GOOGLE_MAPS_API_KEY_PROD || secrets.GOOGLE_MAPS_API_KEY_DEV }}
-            CLOUDFLARE_TURNSTILE_SITE_KEY=${{ github.ref == 'refs/heads/master' && secrets.CLOUDFLARE_TURNSTILE_SITE_KEY_PROD || github.ref == 'refs/heads/dev' && '3x00000000000000000000FF' || secrets.CLOUDFLARE_TURNSTILE_SITE_KEY_DEV }}
+            CLOUDFLARE_TURNSTILE_SITE_KEY=${{ github.ref == 'refs/heads/master' && secrets.CLOUDFLARE_TURNSTILE_SITE_KEY_PROD || github.ref == 'refs/heads/dev' && '1x00000000000000000000AA' || secrets.CLOUDFLARE_TURNSTILE_SITE_KEY_DEV }}
             VITE_GITHUB_SHA=${{ github.ref != 'refs/heads/master' && github.sha || '' }}
 
     outputs:
