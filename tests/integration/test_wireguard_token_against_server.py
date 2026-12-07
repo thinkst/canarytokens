@@ -3,7 +3,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from pydantic import HttpUrl
 
 from canarytokens.models import (
     Memo,
@@ -26,7 +25,18 @@ def test_wireguard_token(webhook_receiver):
     )
     resp = create_token(token_request)
     token_info = WireguardTokenResponse(**resp)
-    wg_config = "/tmp/wg0.conf"
+    homedir = Path.home()
+    wg_config = homedir / "wg0.conf"
+    print(f"Home directory: {homedir}, wg_config: {wg_config}")
+    # Print permissions
+    print(f"Permissions for {wg_config}: {wg_config.stat().st_mode}")
+    print(f"Owner for {wg_config}: {wg_config.stat().st_uid}")
+    print(f"Group for {wg_config}: {wg_config.stat().st_gid}")
+    # print current user
+    print(f"Current user: {os.getuid()}")
+    print(f"Current group: {os.getgid()}")
+    print(f"Current username: {os.getenv('USER')}")
+
     with open(wg_config, "w") as fp:
         fp.write(token_info.wg_conf)
     # Trigger the token
