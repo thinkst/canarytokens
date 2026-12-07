@@ -78,7 +78,9 @@ def webhook_receiver() -> Generator[str, None, None]:
     resp = requests.post("https://webhook.site/token")
     attempts = 1
     while resp.status_code == 429:  # too many requests
-        time.sleep(60.1)  # webhook.site allows 1 per minute; sometimes we're too fast
+        time.sleep(
+            min(2**attempts, 60)
+        )  # webhook.site allows 10 per minute; sometimes we're too fast
         resp = requests.post("https://webhook.site/token")
         attempts += 1
         if attempts == 10:
