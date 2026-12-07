@@ -12,6 +12,16 @@ const TOKENS_TO_SKIP = [
   TOKENS_TYPE.SQL_SERVER,
 ]
 
+const TOKENS_TO_TEST_ON_HONEYPDFS_ONLY = [
+  // Cloudflare Turnstil on honeypdfs always passes, so we only test it there
+  TOKENS_TYPE.CUSTOM_EXE,
+]
+
+const testSiteUrl = process.env.PLAYWRIGHT_BASE_URL;
+const isHoneypdfs = testSiteUrl
+  ? new URL(testSiteUrl).origin === 'https://honeypdfs.net'
+  : false;
+
 test.describe('Create Token', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -19,6 +29,7 @@ test.describe('Create Token', () => {
 
   Object.keys(tokenServices).forEach((service) => {
     if (TOKENS_TO_SKIP.includes(service)) return;
+    if (TOKENS_TO_TEST_ON_HONEYPDFS_ONLY.includes(service) && !isHoneypdfs) return;
     const tokenObj = tokenServices[service as keyof typeof tokenServices];
 
     if (tokenObj.isHiddenFromGenerateFlow) return;
