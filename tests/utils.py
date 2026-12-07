@@ -17,7 +17,7 @@ import pytest
 import dns.resolver
 import requests
 from dns.resolver import LifetimeTimeout
-from pydantic import EmailStr, HttpUrl, parse_obj_as
+from pydantic import HttpUrl, parse_obj_as
 
 from canarytokens.exceptions import CanaryTokenCreationError
 from canarytokens.models import (
@@ -59,6 +59,12 @@ from canarytokens.utils import strtobool
 from frontend.app import ROOT_API_ENDPOINT
 
 log = Logger("test_utils")
+
+
+def webhook_site_api_headers() -> dict[str, str]:
+    """Return Webhook.site API authentication headers when configured."""
+    api_key = os.getenv("WEBHOOK_SITE_API_KEY")
+    return {"Api-Key": api_key} if api_key else {}
 
 
 @dataclass
@@ -378,7 +384,7 @@ def get_stats_from_webhook(webhook_receiver: str, token: str):
         return  # pragma: no cover
     uuid = webhook_receiver.split("/")[-1]
     webhook_url = f"https://webhook.site/token/{uuid}/requests"
-    headers = {"Connection": "close"}
+    headers = {"Connection": "close", **webhook_site_api_headers()}
     for _ in range(5):
         time.sleep(1.0)
         resp = session.get(
@@ -416,7 +422,7 @@ def clear_stats_on_webhook(webhook_receiver: str, token: str):
     resp = session.get(
         f"https://webhook.site/token/{webhook_uuid}/requests",
         timeout=request_timeout,
-        headers={"Connection": "close"},
+        headers={"Connection": "close", **webhook_site_api_headers()},
     )
     resp.raise_for_status()
     webhook_data = resp.json()
@@ -438,7 +444,7 @@ def clear_stats_on_webhook(webhook_receiver: str, token: str):
             resp = session.delete(
                 f"https://webhook.site/token/{webhook_uuid}/request/{token_uuid}",
                 timeout=request_timeout,
-                headers={"Connection": "close"},
+                headers={"Connection": "close", **webhook_site_api_headers()},
             )
             resp.raise_for_status()
             resp.close()

@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AWS_REGION: 'eu-west-1'
+      WEBHOOK_SITE_API_KEY: ${{ secrets.WEBHOOK_SITE_API_KEY }}
     permissions:
       id-token: write
       contents: read
@@ -163,6 +164,8 @@ jobs:
 
   windows-tests:
     runs-on: windows-latest
+    env:
+      WEBHOOK_SITE_API_KEY: ${{ secrets.WEBHOOK_SITE_API_KEY }}
     permissions:
       contents: read
     steps:
