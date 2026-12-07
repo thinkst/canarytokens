@@ -32,6 +32,7 @@ def test_wireguard_token(webhook_receiver):
     with open(wg_config, "w") as fp:
         fp.write(token_info.wg_conf)
 
+    # Ubuntu runner needs the config in the system dirs
     subprocess.run(["sudo", "mkdir", "-p", "/etc/wireguard"], capture_output=True)
     subprocess.run(
         ["sudo", "mv", str(wg_config), "/etc/wireguard"], capture_output=True

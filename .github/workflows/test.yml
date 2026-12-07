@@ -96,16 +96,7 @@ jobs:
       - name: Install deps
         run: |
           sudo apt update -y
-          sudo apt install libzbar0 -y
-          sudo apt install wireguard
-          sudo apt install mysql-client
-          sudo apt-get install subversion
-          sudo apt-get install openssh-server
-          sudo apt-get update -y
-          sudo apt-get install -y apt-transport-https ca-certificates curl
-          sudo apt-get update -y
-          sudo apt-get install -y osslsigncode
-          sudo apt install redis-tools
+          sudo apt install -y libzbar0 wireguard mysql-client subversion openssh-server apt-transport-https ca-certificates curl osslsigncode redis-tools
       - name: Set up cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
