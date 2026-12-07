@@ -27,7 +27,6 @@ def test_wireguard_token(webhook_receiver):
     token_info = WireguardTokenResponse(**resp)
     homedir = Path.home()
     wg_config = homedir / "wg0.conf"
-    print(f"Home directory: {homedir}, wg_config: {wg_config}")
 
     with open(wg_config, "w") as fp:
         fp.write(token_info.wg_conf)
