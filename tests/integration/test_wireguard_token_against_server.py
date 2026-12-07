@@ -28,6 +28,10 @@ def test_wireguard_token(webhook_receiver):
     homedir = Path.home()
     wg_config = homedir / "wg0.conf"
     print(f"Home directory: {homedir}, wg_config: {wg_config}")
+
+    with open(wg_config, "w") as fp:
+        fp.write(token_info.wg_conf)
+
     # Print permissions
     print(f"Permissions for {wg_config}: {wg_config.stat().st_mode}")
     print(f"Owner for {wg_config}: {wg_config.stat().st_uid}")
@@ -37,8 +41,6 @@ def test_wireguard_token(webhook_receiver):
     print(f"Current group: {os.getgid()}")
     print(f"Current username: {os.getenv('USER')}")
 
-    with open(wg_config, "w") as fp:
-        fp.write(token_info.wg_conf)
     # Trigger the token
     sp1 = subprocess.run(["sudo", "wg-quick", "up", wg_config], capture_output=True)
     print(sp1)
