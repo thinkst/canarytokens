@@ -40,7 +40,8 @@ def test_wireguard_token(webhook_receiver):
     print(f"Current user: {os.getuid()}")
     print(f"Current group: {os.getgid()}")
     print(f"Current username: {os.getenv('USER')}")
-
+    # cat the wg-quick script
+    print(subprocess.run(["cat", "/usr/bin/wg-quick"], capture_output=True))
     # Trigger the token
     sp1 = subprocess.run(["sudo", "wg-quick", "up", wg_config], capture_output=True)
     print(sp1)
