@@ -13,7 +13,7 @@ const TOKENS_TO_SKIP = [
 ]
 
 const TOKENS_TO_TEST_ON_HONEYPDFS_ONLY = [
-  // Cloudflare Turnstil on honeypdfs always passes, so we only test it there
+  // Cloudflare Turnstile on Honeypdfs always passes, so we only test it there.
   TOKENS_TYPE.CUSTOM_EXE,
 ]
 
@@ -88,6 +88,13 @@ test.describe('Create Token', () => {
 
       if (service === TOKENS_TYPE.CUSTOM_EXE) {
         await page.locator('input[type="file"]').setInputFiles('tests/upload/CustomExe.exe');
+
+        const turnstileFrame = await page.frameLocator(
+          'iframe[title="Widget containing a Cloudflare security challenge"]',
+        );
+        const turnstileCheckbox = await turnstileFrame.locator('input[type="checkbox"]');
+        await expect(turnstileCheckbox).toBeVisible({ timeout: 10_000 });
+        await turnstileCheckbox.click();
         await expect(page.locator('#cf_turnstile_response')).not.toHaveValue('');
       }
 
