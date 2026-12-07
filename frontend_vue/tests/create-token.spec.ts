@@ -77,6 +77,7 @@ test.describe('Create Token', () => {
 
       if (service === TOKENS_TYPE.CUSTOM_EXE) {
         await page.locator('input[type="file"]').setInputFiles('tests/upload/CustomExe.exe');
+        await expect(page.locator('#cf_turnstile_response')).not.toHaveValue('');
       }
 
       await expect(page.getByText('Mail me here when the alert fires')).toBeVisible();
