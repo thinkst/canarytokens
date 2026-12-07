@@ -58,7 +58,11 @@ from canarytokens.channel_output_email import EmailResponseStatuses, send_email
 import canarytokens.credit_card_v2 as credit_card_infra
 from canarytokens import extendtoken, kubeconfig, msreg, queries
 from canarytokens import wireguard as wg
-from canarytokens.authenticode import make_canary_authenticode_binary
+from canarytokens.authenticode import (
+    is_valid_pe_binary,
+    make_canary_authenticode_binary,
+)
+from canarytokens.sign_file import AuthenticodeSigningError
 from canarytokens import aws_infra
 from canarytokens.awskeys import get_aws_key
 from canarytokens.azurekeys import get_azure_id
@@ -641,6 +645,12 @@ async def api_generate(  # noqa: C901  # gen is large
         if not result.get("success", False):
             return JSONResponse({"message": "failure"}, status_code=401)
 
+    if token_request_details.token_type == TokenTypes.SIGNED_EXE:
+        if not await _validate_signed_exe_turnstile(
+            token_request_details.cf_turnstile_response
+        ):
+            return JSONResponse({"message": "failure"}, status_code=UNAUTHORIZED)
+
     # TODO: refactor this. KUBECONFIG token creates it's own token
     # value and cannot follow same path as before.
     if token_request_details.token_type == TokenTypes.KUBECONFIG:
@@ -664,7 +674,9 @@ async def api_generate(  # noqa: C901  # gen is large
         alert_email_enabled=True if token_request_details.email else False,
         alert_email_recipient=token_request_details.email,
         alert_webhook_enabled=True if token_request_details.webhook_url else False,
-        alert_webhook_url=str(token_request_details.webhook_url) if token_request_details.webhook_url else "",
+        alert_webhook_url=str(token_request_details.webhook_url)
+        if token_request_details.webhook_url
+        else "",
         created_from_ip=src_ip,
         created_from_ip_x_forwarded_for=x_forwarded_for,
         canarytoken=canarytoken,
@@ -739,6 +751,19 @@ async def api_generate(  # noqa: C901  # gen is large
         save_canarydrop(canarydrop)
 
     return create_response(token_request_details, canarydrop)
+
+
+async def _validate_signed_exe_turnstile(turnstile_response: Optional[str]) -> bool:
+    """Validate signed-binary generation CAPTCHA when it is configured."""
+    secret = frontend_settings.CLOUDFLARE_TURNSTILE_SECRET
+    if secret is None:
+        return True
+    if not turnstile_response:
+        return False
+    return await queries.validate_turnstile(
+        cf_turnstile_secret=secret,
+        cf_turnstile_response=turnstile_response,
+    )
 
 
 @api.get(
@@ -2253,9 +2278,9 @@ def _(
     token_request_details.signed_exe.file.seek(0)
     filebody = token_request_details.signed_exe.file.read()
 
-    if not file_name.lower().endswith(("exe", "dll")):
+    if not is_valid_pe_binary(filebody, file_name):
         raise HTTPException(
-            status_code=400, detail="Uploaded authenticode file must be an exe or dll"
+            status_code=400, detail="Uploaded file must be a valid exe or dll"
         )
 
     if len(filebody) > frontend_settings.MAX_UPLOAD_SIZE:
@@ -2266,10 +2291,14 @@ def _(
                 size_given=len(filebody) / (1024 * 1024),
             ),
         )
-    signed_contents = make_canary_authenticode_binary(
-        nxdomain_token_url=canarydrop.get_hostname(nxdomain=True, as_url=True),
-        filebody=filebody,
-    )
+    try:
+        signed_contents = make_canary_authenticode_binary(
+            nxdomain_token_url=canarydrop.get_hostname(nxdomain=True, as_url=True),
+            filebody=filebody,
+        )
+    except (AuthenticodeSigningError, OSError, ValueError) as error:
+        log.warning("Custom binary signing failed: %s", error)
+        raise HTTPException(status_code=400, detail="Unable to sign uploaded file")
     encoded_signed_contents = "data:octet/stream;base64,{base64_file}".format(
         base64_file=base64.b64encode(signed_contents).decode()
     )

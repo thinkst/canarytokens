@@ -1,7 +1,29 @@
+import struct
 import tempfile
-from os import unlink
+from pathlib import Path
 
 from canarytokens.sign_file import authenticode_sign_binary
+
+
+def is_valid_pe_binary(filebody: bytes, filename: str) -> bool:
+    """Return whether *filebody* is a PE image matching its requested type."""
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".exe", ".dll"} or len(filebody) < 64:
+        return False
+    if filebody[:2] != b"MZ":
+        return False
+
+    pe_offset = struct.unpack_from("<I", filebody, 60)[0]
+    if filebody[pe_offset : pe_offset + 4] != b"PE\0\0":  # noqa: E203
+        return False
+
+    coff_characteristics_offset = pe_offset + 4 + 18
+    if coff_characteristics_offset + 2 > len(filebody):
+        return False
+
+    characteristics = struct.unpack_from("<H", filebody, coff_characteristics_offset)[0]
+    is_dll = bool(characteristics & 0x2000)  # IMAGE_FILE_DLL
+    return is_dll if suffix == ".dll" else not is_dll
 
 
 def make_canary_authenticode_binary(
@@ -20,22 +42,20 @@ def make_canary_authenticode_binary(
     Returns:
         bytes: Signed binary as bytes.
     """
-    with tempfile.NamedTemporaryFile(mode="wb", delete=False) as unsigned_file:
-        unsigned_file.write(filebody)
+    # Keep both untrusted input and generated output in one managed directory so
+    # every error path removes them.
+    with tempfile.TemporaryDirectory() as tempdir:
+        inputfile = Path(tempdir) / "uploaded-binary"
+        outputfile = Path(tempdir) / "signed-binary"
+        inputfile.write_bytes(filebody)
 
-    tempdir = tempfile.TemporaryDirectory()
-    signed_file_name = "{dir}/signed_file".format(dir=tempdir.name)
+        authenticode_sign_binary(
+            nxdomain_token_url=nxdomain_token_url,
+            inputfile=inputfile,
+            outputfile=outputfile,
+        )
+        contents = outputfile.read_bytes()
 
-    authenticode_sign_binary(
-        nxdomain_token_url=nxdomain_token_url,
-        inputfile=unsigned_file.name,
-        outputfile=signed_file_name,
-    )
-    with open(signed_file_name, "rb") as fp:
-        contents = fp.read()
-
-    unlink(unsigned_file.name)
-
-    if len(contents) == 0:
-        raise Exception("Could not sign this file.")
-    return contents
+        if not contents:
+            raise ValueError("Could not sign this file.")
+        return contents

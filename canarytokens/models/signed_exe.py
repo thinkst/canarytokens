@@ -1,5 +1,5 @@
 from tempfile import SpooledTemporaryFile
-from typing import List, Literal
+from typing import List, Literal, Optional
 from pydantic import ConfigDict, BaseModel, Field, field_validator
 from .common import (
     TokenHistory,
@@ -25,23 +25,19 @@ class UploadedExe(BaseModel):
             "properties": {
                 "content_type": {
                     "enum": ["application/x-msdownload", "application/octet-stream"],
-                    "type": "string"
-                },
-                "filename": {
-                    "type": "string"
-                },
-                "file": {
                     "type": "string",
-                    "format": "binary"
-                }
+                },
+                "filename": {"type": "string"},
+                "file": {"type": "string", "format": "binary"},
             },
-            "required": ["content_type", "filename", "file"]
+            "required": ["content_type", "filename", "file"],
         }
 
 
 class CustomBinaryTokenRequest(TokenRequest):
     token_type: Literal[TokenTypes.SIGNED_EXE] = TokenTypes.SIGNED_EXE
     signed_exe: UploadedExe
+    cf_turnstile_response: Optional[str] = None
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
 
