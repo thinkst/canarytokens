@@ -89,13 +89,10 @@ test.describe('Create Token', () => {
       if (service === TOKENS_TYPE.CUSTOM_EXE) {
         await page.locator('input[type="file"]').setInputFiles('tests/upload/CustomExe.exe');
 
-        const turnstileFrame = await page.frameLocator(
-          'iframe[title="Widget containing a Cloudflare security challenge"]',
-        );
-        const turnstileCheckbox = await turnstileFrame.locator('input[type="checkbox"]');
-        await expect(turnstileCheckbox).toBeVisible({ timeout: 10_000 });
-        await turnstileCheckbox.click();
-        await expect(page.locator('#cf_turnstile_response')).not.toHaveValue('');
+        // Cloudflare's always-pass test key resolves the widget immediately.
+        await expect(page.locator('#cf_turnstile_response')).not.toHaveValue('', {
+          timeout: 10_000,
+        });
       }
 
       await expect(page.getByText('Mail me here when the alert fires')).toBeVisible();
