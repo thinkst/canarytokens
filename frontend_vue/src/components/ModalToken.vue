@@ -306,12 +306,14 @@ async function handleGenerateToken(formValues: BaseFormValuesType) {
       // Keep track of loaded components
     ).then(() => componentStack.value.push(modalType.value));
   } catch (err: any) {
-    triggerSubmit.value = false;
     isGenerateTokenError.value = true;
-    if (err.response.data.error_message) {
-      errorMessage.value = err.response.data.error_message;
-    }
+    errorMessage.value =
+      err?.response?.data?.error_message ||
+      err?.response?.data?.detail ||
+      err?.response?.data?.message ||
+      'Unable to create this Canarytoken. Please try again.';
   } finally {
+    isLoadngSubmit.value = false;
     triggerSubmit.value = false;
   }
 }

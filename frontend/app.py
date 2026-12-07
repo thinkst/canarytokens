@@ -649,7 +649,10 @@ async def api_generate(  # noqa: C901  # gen is large
         if not await _validate_signed_exe_turnstile(
             token_request_details.cf_turnstile_response
         ):
-            return JSONResponse({"message": "failure"}, status_code=UNAUTHORIZED)
+            raise HTTPException(
+                status_code=UNAUTHORIZED,
+                detail="Turnstile verification failed. Please try again.",
+            )
 
     # TODO: refactor this. KUBECONFIG token creates it's own token
     # value and cannot follow same path as before.
