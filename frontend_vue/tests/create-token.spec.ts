@@ -12,6 +12,16 @@ const TOKENS_TO_SKIP = [
   TOKENS_TYPE.SQL_SERVER,
 ]
 
+const TOKENS_TO_TEST_ON_HONEYPDFS_ONLY = [
+  // Cloudflare Turnstile on Honeypdfs always passes, so we only test it there.
+  TOKENS_TYPE.CUSTOM_EXE,
+]
+
+const testSiteUrl = process.env.PLAYWRIGHT_BASE_URL;
+const isHoneypdfs = testSiteUrl
+  ? new URL(testSiteUrl).origin === 'https://honeypdfs.net'
+  : false;
+
 test.describe('Create Token', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -19,6 +29,7 @@ test.describe('Create Token', () => {
 
   Object.keys(tokenServices).forEach((service) => {
     if (TOKENS_TO_SKIP.includes(service)) return;
+    if (TOKENS_TO_TEST_ON_HONEYPDFS_ONLY.includes(service) && !isHoneypdfs) return;
     const tokenObj = tokenServices[service as keyof typeof tokenServices];
 
     if (tokenObj.isHiddenFromGenerateFlow) return;
@@ -77,6 +88,11 @@ test.describe('Create Token', () => {
 
       if (service === TOKENS_TYPE.CUSTOM_EXE) {
         await page.locator('input[type="file"]').setInputFiles('tests/upload/CustomExe.exe');
+
+        // Cloudflare's always-pass test key resolves the widget immediately.
+        await expect(page.locator('#cf_turnstile_response')).not.toHaveValue('', {
+          timeout: 10_000,
+        });
       }
 
       await expect(page.getByText('Mail me here when the alert fires')).toBeVisible();

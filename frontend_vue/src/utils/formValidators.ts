@@ -175,6 +175,9 @@ export const formValidators: ValidateSchemaType = {
   [TOKENS_TYPE.CUSTOM_EXE]: {
     schema: Yup.object().shape({
       ...validationNotificationSettings,
+      cf_turnstile_response: import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY
+        ? Yup.string().required()
+        : Yup.string(),
       signed_exe: Yup.mixed<File>()
         .required('File is Required')
         .test(

@@ -15,7 +15,6 @@ from requests import HTTPError
 import uvicorn  # type: ignore
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from pydantic import HttpUrl
 from starlette.responses import JSONResponse
 
 from canarytokens import kubeconfig
@@ -76,11 +75,13 @@ def webhook_receiver() -> Generator[str, None, None]:
     """
 
     # acquire a URL and return it
-    resp = requests.post("https://webhook.site/token")
+    api_key = os.getenv("WEBHOOK_SITE_API_KEY")
+    headers = {"Api-Key": api_key} if api_key else {}
+    resp = requests.post("https://webhook.site/token", headers=headers, timeout=10)
     attempts = 1
-    while resp.status_code == 429:  # too many requests
-        time.sleep(6.1)  # webhook.site allows 10 per minute; sometimes we're too fast
-        resp = requests.post("https://webhook.site/token")
+    while resp.status_code == 429:  # retry any Webhook.site rate limit
+        time.sleep(min(2**attempts, 30))
+        resp = requests.post("https://webhook.site/token", headers=headers, timeout=10)
         attempts += 1
         if attempts == 10:
             raise HTTPError(
@@ -91,8 +92,12 @@ def webhook_receiver() -> Generator[str, None, None]:
     uuid = data["uuid"]
     url = f"https://webhook.site/{uuid}"
     yield url
-    # tear down
-    # for webhook.site there's nothing to do; they'll delete in 7 days
+    if headers:
+        resp = requests.delete(
+            f"https://webhook.site/token/{uuid}", headers=headers, timeout=10
+        )
+        resp.raise_for_status()
+        resp.close()
 
 
 @pytest.fixture(scope="function")
