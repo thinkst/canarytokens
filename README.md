@@ -62,6 +62,7 @@ The `switchboard.env` contains the switchboard process settings such as:
 | CANARY_MAILGUN_API_KEY          |                                                  |
 | CANARY_MANDRILL_API_KEY         |                                                  |
 | CANARY_SENDGRID_API_KEY         |                                                  |
+| CANARY_MAILKUBE_API_KEY         |                                                  |
 | CANARY_PUBLIC_IP                | <instead of using a domain>                      |
 | CANARY_PUBLIC_DOMAIN            | <instead of using an IP>                         |
 | CANARY_ALERT_EMAIL_FROM_ADDRESS | noreply@yourdomain.com                           |
@@ -86,6 +87,10 @@ information related to that provider. E.g. if you have `CANARY_MAILGUN_API_KEY` 
 If you are using Mailgun's European infrastructure for your Canarytokens Server, you will need to add `CANARY_MAILGUN_BASE_URL=https://api.eu.mailgun.net` to your `switchboard.env`. If you do not specify that,
 we will use the regular URL as 'https://api.mailgun.net' as the default.
 
+If you are using Mailkube, the From address (`CANARY_ALERT_EMAIL_FROM_ADDRESS`, or the address inside `CANARY_ALERT_EMAIL_FROM_DISPLAY` when it holds one) must be on the sending domain your API key belongs to. Requests to Mailkube identify Canarytokens as `canarytokens/<version>` in their User-Agent; set `CANARY_MAILKUBE_USER_AGENT_SUFFIX` to change it. An empty value sends only the SDK's own token.
+
+Mailkube refuses a message that links to more than 20 different domains, or to a domain on a blocklist, and a blocklisted link also counts against your sending domain's reputation. Alerts include the visitor's User-Agent, referer and location, so a visitor can get an alert refused. A refusal counts as a failed send, and more than `CANARY_MAX_ALERT_FAILURES` consecutive failures disable the token's email alerts.
+
 ### AWS ID infrastructure
 
 AWS API key Canarytokens use AWS-side infrastructure to allocate IAM users and run safety-net checks. That infrastructure has moved to a private repo.
@@ -104,7 +109,7 @@ This repo still owns the Canarytokens-facing integration points:
 When configuring outgoing SMTP please consider the following:
 
 Restrictions:
-* no other provider like Mailgun or Sendgrid must be configured for this to work
+* no other provider like Mailgun, Sendgrid or Mailkube must be configured for this to work
 * For AWS SES `CANARY_ALERT_EMAIL_FROM_DISPLAY` should be in the format: `CANARY_ALERT_EMAIL_FROM_DISPLAY=CanaryAlert <canaryalert@my-email-domain.here>`
 
 Note: SMTP alert emails send an RFC-compliant `From` header. If `CANARY_ALERT_EMAIL_FROM_DISPLAY` is configured as a display name, the resulting header is rendered as `Display Name <CANARY_ALERT_EMAIL_FROM_ADDRESS>`, matching the existing Mailgun behaviour. This may slightly change how the sender appears in mail clients for SMTP-backed deployments, but the alert email body is unchanged.

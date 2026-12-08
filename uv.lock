@@ -217,6 +217,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "jinja2" },
+    { name = "mailkube" },
     { name = "markupsafe" },
     { name = "minify-html" },
     { name = "netifaces" },
@@ -287,6 +288,7 @@ requires-dist = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "jinja2" },
+    { name = "mailkube" },
     { name = "markupsafe" },
     { name = "minify-html" },
     { name = "netifaces" },
@@ -836,6 +838,19 @@ wheels = [
     { url = "https://thinkst.packageproxy.dev/pypi/packages/c7/f2/1a2b9f1b7a49d45495369be7ef9ad05b262930f2eab3e3145706fca8083f/lxml-6.1.1-cp313-cp313-win32.whl", hash = "sha256:3483644525531e1d5762b0c44a8e18b6efba321b6dcf8a8952de10b037618bca", size = 3596903, upload-time = "2026-05-18T19:17:29.863Z" },
     { url = "https://thinkst.packageproxy.dev/pypi/packages/e6/99/f4ffb024f238eec2131aaa09f3278fb6129cf892741bf68e1fc1afb8c100/lxml-6.1.1-cp313-cp313-win_amd64.whl", hash = "sha256:a10bd2fd62e8ce916ececb342f348f190724a098c1faa056fdfb2a22ad5e8660", size = 3995869, upload-time = "2026-05-18T19:18:02.596Z" },
     { url = "https://thinkst.packageproxy.dev/pypi/packages/d1/53/70eb8c5c6037f27448f1e3c54ebede9545a801ae63f0a7254afca4fe8e45/lxml-6.1.1-cp313-cp313-win_arm64.whl", hash = "sha256:424aa57aca0897eb922aef34395bd1289b3b6f04e6bae20ea123c0c7e333cffc", size = 3658490, upload-time = "2026-05-19T19:22:53.846Z" },
+]
+
+[[package]]
+name = "mailkube"
+version = "1.7.1"
+source = { registry = "https://thinkst.packageproxy.dev/pypi/" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://thinkst.packageproxy.dev/pypi/packages/81/2b/8ef9aee9c8cb5b26f3076211dc98e04be3dc5bc2c0616d8e50168371c141/mailkube-1.7.1.tar.gz", hash = "sha256:a4c14a0a5f88e97e4da9e0eba501d5c40e5a2569cd644b27b6628802b994cf1d", size = 38230, upload-time = "2026-10-26T08:41:59.416Z" }
+wheels = [
+    { url = "https://thinkst.packageproxy.dev/pypi/packages/49/d9/9ee7da99b117341b7bf933fc6bb43dd180c0a5742dfbfe77c3f5a43dfc07/mailkube-1.7.1-py3-none-any.whl", hash = "sha256:1c33be258d88fb6ee7d8482f863addbd59d85e80f7163fbee5e686517307508c", size = 47427, upload-time = "2026-10-26T08:41:58.204Z" },
 ]
 
 [[package]]

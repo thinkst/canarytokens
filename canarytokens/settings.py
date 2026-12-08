@@ -1,6 +1,7 @@
 import os
 from typing import Annotated, Any, Literal, Optional
 
+from canarytokens import __version__
 from canarytokens.utils import strtobool
 from pydantic import BeforeValidator, EmailStr, HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -64,6 +65,9 @@ class SwitchboardSettings(BaseSettings):
     # Sendgrid Required Settings
     SENDGRID_API_KEY: Optional[SecretStr] = None
     SENDGRID_SANDBOX_MODE: bool = True
+    # Mailkube Required Settings
+    MAILKUBE_API_KEY: Optional[SecretStr] = None
+    MAILKUBE_USER_AGENT_SUFFIX: str = f"canarytokens/{__version__}"
     # SMTP Required Settings
     SMTP_USERNAME: Optional[str] = None
     SMTP_PASSWORD: Optional[str] = None
